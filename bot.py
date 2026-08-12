@@ -17,6 +17,8 @@ Telegram не даёт ботам это делать для обычных со
 import os
 import re
 import logging
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
 from telegram import ForceReply, ReplyKeyboardMarkup, Update, BotCommand
@@ -34,6 +36,25 @@ logging.basicConfig(
     level=logging.INFO,
 )
 log = logging.getLogger("smeta-bot")
+
+
+# ---- Мини HTTP-сервер: нужен, чтобы Render (бесплатный Web Service) видел
+# открытый порт, и чтобы было куда стучаться внешнему пингеру (UptimeRobot,
+# cron-job.org и т.п.), не давая сервису засыпать от бездействия.
+class _PingHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, *args):
+        pass  # не засорять логи каждым пингом
+
+
+def _run_keepalive_server():
+    port = int(os.environ.get("PORT", 10000))
+    HTTPServer(("0.0.0.0", port), _PingHandler).serve_forever()
+
 
 # ---- Настройки: заполните своими значениями (см. README.md) ----
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "ВСТАВЬТЕ_ТОКЕН_ОТ_BOTFATHER")
@@ -343,6 +364,8 @@ def main():
         handle_keyboard_button,
     ))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, add_item))
+
+    threading.Thread(target=_run_keepalive_server, daemon=True).start()
 
     log.info("Бот запущен")
     app.run_polling()
