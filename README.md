@@ -1,70 +1,70 @@
-# Telegram-бот "Смета"
+# Smeta — Telegram bot for construction estimates
 
-Пишете боту сообщением `Штукатурка стен 250 40` — он записывает строку в Google Таблицу
-и сразу присылает в ответ полный список позиций, итог и ссылку на таблицу.
+Send the bot a message like `Wall plastering 250 40` and it adds the line to a Google Sheet,
+then immediately replies with the full list of items, the total, and a link to the sheet.
 
-## Что где
+## Project structure
 
-- `bot.py` — сам бот (Python).
-- `code.gs` — код для Google Apps Script, который бот дёргает по HTTP, чтобы писать/читать таблицу.
-- `requirements.txt` — зависимости бота.
+- `bot.py` — the bot itself (Python, python-telegram-bot).
+- `code.gs` — Google Apps Script backend the bot calls over HTTP to read/write the sheet.
+- `requirements.txt` — Python dependencies.
 
-## Настройка (займёт ~10 минут)
+## Setup (~10 minutes)
 
-### 1. Google Таблица
+### 1. Google Sheet
 
-Таблица уже создана и лежит здесь:
-https://docs.google.com/spreadsheets/d/1r1FQsI9KIc5ZsjMY-y9_xBVJWdRo2-UoQrw4aoXupA4/edit
+`code.gs` expects a sheet with this structure:
 
-Ничего создавать не нужно — структура (лист «Смета», заголовки в строке 5, 60 строк
-с формулами, ИТОГО в строке 66) уже на месте. `code.gs` рассчитан именно под неё.
+- a sheet (tab) named `Смета`;
+- headers in row 5;
+- 60 data rows with formulas (rows 6–65);
+- the TOTAL row in row 66;
+- columns: A № · B Work item · C Unit price · D Quantity · E Total (formula) · F Summary · G Sum (formula).
 
-### 2. Apps Script (бэкенд для бота)
+### 2. Apps Script (bot backend)
 
-1. В таблице: **Расширения → Apps Script**.
-2. Удалите содержимое `Code.gs` и вставьте туда код из файла `code.gs`.
-3. **Развернуть → Новое развёртывание**.
-4. Тип: **Веб-приложение**.
+1. In the sheet: **Extensions → Apps Script**.
+2. Replace the contents of `Code.gs` with the code from `code.gs`.
+3. **Deploy → New deployment**.
+4. Type: **Web app**.
 5. Execute as: **Me**. Who has access: **Anyone**.
-6. Разверните и разрешите доступ (Google предупредит, что скрипт не проверен — это нормально для собственного скрипта).
-7. Скопируйте URL веб-приложения — это `SHEET_API_URL`.
-8. Скопируйте обычную ссылку на таблицу (кнопка "Поделиться" или просто адрес в браузере) — это `SHEET_VIEW_URL`. Если хотите, чтобы её могли открыть все, у кого есть ссылка — настройте доступ "Все, у кого есть ссылка → Читатель".
+6. Deploy and grant access (Google will warn that the script is unverified — that's expected for your own script).
+7. Copy the web app URL — this is `SHEET_API_URL`.
+8. Copy the regular sheet link — this is `SHEET_VIEW_URL`. To let anyone with the link open it, set sharing to **Anyone with the link → Viewer**.
 
-### 3. Telegram-бот
+### 3. Telegram bot
 
-1. В Telegram откройте **@BotFather**, отправьте `/newbot`, следуйте инструкциям.
-2. Скопируйте выданный токен — это `BOT_TOKEN`.
+1. In Telegram, open **@BotFather**, send `/newbot` and follow the steps.
+2. Copy the token — this is `BOT_TOKEN`.
 
-### 4. Запуск
+### 4. Run
 
 ```bash
-cd telegram_bot
 pip install -r requirements.txt
 
-export BOT_TOKEN="токен_от_botfather"
-export SHEET_API_URL="url_веб_приложения_apps_script"
-export SHEET_VIEW_URL="ссылка_на_таблицу"
+export BOT_TOKEN="your_botfather_token"
+export SHEET_API_URL="your_apps_script_web_app_url"
+export SHEET_VIEW_URL="your_sheet_link"
 
 python bot.py
 ```
 
-(В Windows — `set` вместо `export`, или просто впишите значения напрямую в переменные
-`BOT_TOKEN` / `SHEET_API_URL` / `SHEET_VIEW_URL` в начале `bot.py`.)
+On Windows (PowerShell) use `$env:BOT_TOKEN="..."` instead of `export`.
 
-Бот должен оставаться запущенным, чтобы отвечать — на своём компьютере, либо на бесплатном
-хостинге (Railway, Render, PythonAnywhere и т.п.).
+The bot has to keep running to respond — on your own machine or on a free host
+(Railway, Render, PythonAnywhere, etc.).
 
-## Команды бота
+## Bot commands
 
-- Просто текст `Название 250 40` — добавить позицию (название, цена за ед., количество).
-- `/list` — показать все позиции и итог.
-- `/table` — прислать ссылку на таблицу.
+- Plain text `Item 250 40` — add an item (name, unit price, quantity).
+- `/list` — show all items and the total.
+- `/table` — send the sheet link.
 
-## Ограничения
+## Limitations
 
-- Цена и количество — только числа (можно с запятой или точкой как разделителем).
-- Название работы не должно заканчиваться числом, иначе бот примет его за цену/количество.
-- Одновременная запись от нескольких людей отрабатывает по очереди, без конфликтов —
-  Google Sheets сам это обрабатывает.
-- Мест в таблице 60. Когда все заполнены, бот скажет об этом и предложит добавить строки
-  вручную в самой таблице (перед строкой ИТОГО) — тогда формулы подхватятся сами.
+- Price and quantity must be numbers (comma or dot as the decimal separator).
+- An item name must not end with a number, or the bot will read it as the price/quantity.
+- Simultaneous writes from several users are processed one by one without conflicts —
+  Google Sheets handles this.
+- The sheet has 60 slots. When they're full, the bot says so and suggests adding rows
+  manually in the sheet (above the TOTAL row) — the formulas will pick them up automatically.
